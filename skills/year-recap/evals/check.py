@@ -302,6 +302,71 @@ def check_f_layout():
     return f"замечаний нет, all.png {os.path.getsize(png) // 1024} КБ"
 
 
+def check_f_quiz():
+    """викторина рекапа Сэма в браузере: сценарии evals/quiz_test.py"""
+    if "out" not in LAYOUT:
+        raise Skip("рекап не собран — см. строку выше")
+    sys.path.insert(0, EVALS)
+    try:
+        from quiz_test import run as scenarios
+    finally:
+        sys.path.pop(0)
+    res, err = scenarios(os.path.join(sam(), f"recap-{YEAR}.html"))
+    if res is None and err and err.startswith("нет Chrome"):
+        raise Skip(err)
+    bad = [f"{n}: {w}" + (f" [{s}]" if s else "") for n, rows in (res or {}).items() for w, ok, s in rows if not ok] + ([err] if err else [])
+    if bad:
+        raise Fail("\n".join(bad[:10]))
+    return (f"сценариев {len(res)}, проверок {sum(map(len, res.values()))}: счёт не больше числа вопросов, "
+            "начатую викторину не пролистать до счёта, назад листается")
+
+
+def check_f_notes():
+    """замечания сборщика: доли, спойлеры викторины, слово после числа, нет факта"""
+    sam_facts()
+    work = os.path.join(TMP, "notes-work")                             # своя папка: рекап Сэма в sam/work остаётся образцом
+    os.makedirs(work, exist_ok=True)
+    for name in ("facts.json", "events.jsonl"):
+        shutil.copy(os.path.join(sam(), name), work)
+    with open(os.path.join(work, "facts.json"), encoding="utf-8") as f:
+        F = json.load(f)
+    ru = {"meta": {"lang": "ru"}, "cards": [
+        {"type": "cover", "name": "СЭМ × CODEX", "note": "проверка"},
+        {"type": "numbers", "title": "Год", "hero": {"value": "{total.messages}", "label": "{total.messages#сообщение|сообщения|сообщений}"},
+         "tiles": [{"value": "{total.sessions}", "label": "{total.sessions#сессия|сессии|сессий}"}, {"value": "{rhythm.night}", "label": "% сообщений ночью"},
+                   {"value": "{work.active_hours} ч", "label": "в переписке"}], "calendar": {"marks": [{"date": "2026-06-14", "label": "переезд"}]}},
+        {"type": "rhythm", "title": "Ритм", "text": "Половина года — за {rhythm.half_days|день|дня|дней}.\nУтро и вечер: {rhythm.morning}–{rhythm.evening}%.",
+         "note": "После 22:00 — {rhythm.late}, остальное днём."},
+        {"type": "moment", "art": "home", "headline": "{records.pause.n|день|дня|дней}\nтишины", "text": "По 12–14 раз в час.\n14 июня, в 14:30 — переезд."},
+        {"type": "records", "title": "Рекорды", "items": [{"value": "{records.day.n}", "text": "за день", "wear": "phones"},
+                                                          {"value": "14", "text": "раз «ну что там»", "wear": "lens"}]},
+        {"type": "quiz", "questions": [{"q": "Сколько раз ты спросил «ну что там»?", "options": ["9", "14", "31"], "answer": 1, "comment": "Там всё было."}]},
+        {"type": "letter", "greeting": "Сэм,", "paragraphs": ["Ты сходил в {custom.why} похода.", "«почему» — {custom.why} — рекорд. {work.active_hours} ч, {rhythm.late}% ночью."],
+         "sign": "— твой Codex"}]}
+    p = recap(work, ru)
+    out = (p.stdout or "") + (p.stderr or "")
+    if p.returncode:
+        raise Fail(f"build.py упал с кодом {p.returncode}:\n{tail(p)}")
+    notes = [x for x in out.splitlines() if x.startswith("? ")]
+    share = [x for x in notes if "доля в процентах" in x]
+    if [x for x in share if "{rhythm.late}" not in x] or not share:   # half_days — дни; диапазон и % в подписи плитки — не замечание
+        raise Fail("доли: ждали одно замечание про {rhythm.late}, получили:\n" + "\n".join(share or ["ничего"]))
+    spoil = [x for x in notes if "викторина" in x]
+    if len(spoil) != 1 or "карточке 5:records" not in spoil[0]:          # 2026-06-14, 12–14, 14 июня, 14:30 — не ответ «14»
+        raise Fail("спойлер: ждали «14» на карточке 5:records, получили:\n" + "\n".join(spoil or ["ничего"]))
+    words = [x for x in notes if "число пересчитают" in x]
+    if len(words) != 1 or "{custom.why} похода" not in words[0]:      # «— рекорд», «ч», «%» — не замечание
+        raise Fail("слово после числа: ждали одно замечание про «{custom.why} похода», получили:\n" + "\n".join(words or ["ничего"]))
+    la = F["records"].get("longest_active") or {}
+    have = "minutes" if "minutes" in la else "hours"
+    ru["cards"][4]["items"][1] = {"value": "{records.longest_active.%s}" % ("hours" if have == "minutes" else "minutes"), "text": "без перерыва"}
+    p = recap(work, ru)
+    out = (p.stdout or "") + (p.stderr or "")
+    if not p.returncode or "нет факта {records.longest_active." not in out or la and have not in out:
+        raise Fail(f"нет факта: ждали остановку и подсказку, что в records.longest_active есть {have}:\n{tail(p)}")
+    return "доли, спойлер «14», «{custom.why} похода» и подсказка для records.longest_active — как ждали"
+
+
 def check_g():
     """--public ловит папку проекта и номер задачи"""
     sam_facts()
@@ -353,10 +418,58 @@ def check_h():
     return f"читает {way}; без него сжатые файлы ({n}) пропущены с предупреждением, остальное посчитано"
 
 
+def check_i():
+    """выброшенная сессия не считается нигде, ручные ревью — не расписание, digest.md в бюджете; ответ посчитан вручную"""
+    need_tz("UTC")
+    work, big, rows, t0 = os.path.join(TMP, "drop-work"), os.path.join(TMP, "big-work"), [], 1772366400000   # 01.03.2026 12:00 UTC
+    at = lambda m: t0 + int(m * 60000)                                 # m — минуты от t0
+    u = lambda m, sid, text: rows.append(dict(k="user", ts=at(m), sid=sid, source="claude-code", text=text, project="/Users/anya/work/pottery", images=0, title=""))
+    a = lambda m, sid, model, text="готово": rows.append(dict(k="reply", ts=at(m), sid=sid, source="claude-code", text=text, model=model))
+    tl = lambda m, sid, name, sub=False: rows.append(dict(k="tool", ts=at(m), sid=sid, source="claude-code", name=name, detail="x", sub=sub))
+    ev = lambda m, sid, name, value=1: rows.append(dict(k="event", ts=at(m), sid=sid, source="claude-code", name=name, value=value))
+    O, H, S4 = "claude-opus-4-5-20251101", "claude-haiku-4-5-20251001", "claude-sonnet-4-5-20250929"
+    u(0, "keep", "сделай сайт мастерской"), a(1, "keep", O), tl(2, "keep", "shell"), tl(2.5, "agent-k", "read", True)
+    u(1440, "cmd", "/model"), a(1441, "cmd", H), tl(1442, "cmd", "shell")              # без сообщений человека: в счёте остаётся
+    u(2880, "test", "/model"), u(2881, "test", "прогони тест рекапа"), a(2882, "test", S4, "Я ошибся")   # --drop видит второе
+    tl(2883, "test", "mcp"), tl(2883.5, "agent-t", "read", True), ev(2884, "test", "interrupt"), ev(2884, "test", "pr", "https://git.example.com/pull/2")
+    for i, m in enumerate((4993, 7480, 9885, 13170, 15235)):            # одна ручная просьба, разные ссылки, случайное время
+        u(m, f"review{i}", f"Сделай ревью https://git.example.com/pottery/pull/81{i} — проверь тесты, стиль и миграции")
+    for d in range(20, 27):                                            # расписание: неделю каждый день в 09:0x
+        u(d * 1440 - 180 + d % 3, f"daily{d}", "Собери сводку по входящим письмам и задачам за вчера и предложи план на день")
+        a(d * 1440 - 179, f"daily{d}", S4), tl(d * 1440 - 178, f"daily{d}", "mcp")
+    for d in range(30, 35):                                            # расписание дважды в день: два окна времени суток
+        for n, off in enumerate((-130, 170)):
+            u(d * 1440 + off + d % 4, f"twice{d}-{n}", "Проверь новые объявления о мастерских в Казани и пришли короткий список подходящих")
+    words = "стол полка заказ клиент доска лак морилка сайт каталог оплата склад отчёт сервер ошибка тест сборка ветка релиз".split()
+    for d, data in ((work, sorted(rows, key=lambda r: r["ts"])), (big, [dict(k="user", ts=1767312000000 + s * 20000000 + j * 60000, sid=f"b{s}",
+            source="claude-code", text=" ".join(words[(s * 7 + j * 3 + i * i) % len(words)] for i in range(40)), project=f"/Users/boris/work/p{s % 60}" if s % 10 else "",
+            images=0, title="") for s in range(1500) for j in range(8)])):
+        os.makedirs(d)
+        with open(os.path.join(d, "events.jsonl"), "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in data)
+        with open(os.path.join(d, "sources.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(year=2026, sources={}), f)
+    facts(work, "--tz", "UTC", "--drop", "тест рекапа")
+    py("scripts/facts.py", work, "--count", "oops", "ошиб", "--who", "reply"), py("scripts/facts.py", work, "--count", "-", "ревью")
+    F = facts(work)                                                    # --drop не повторяем: он сохранён в facts.json
+    w = F["work"]
+    expect("выброшенная сессия (с ответами, вызовами и подагентом) после --drop", dict(
+        calls=w["calls"], interrupts=w["interrupts"], prs=w["prs"], models={m["name"]: m["replies"] for m in F["models"]}, custom=F["custom"]),
+        dict(calls=3, interrupts=0, prs=0, models={"Claude Opus 4.5": 1, "Claude Haiku 4.5": 1}, custom={"oops": 0}))
+    expect("расписание против ручных ревью", dict(sessions=F["total"]["sessions"], scheduled=F["total"]["scheduled_sessions"]), dict(sessions=6, scheduled=17))
+    facts(big, "--tz", "UTC")
+    with open(os.path.join(big, "digest.md"), encoding="utf-8") as f:
+        head, size = f.readline(), os.path.getsize(os.path.join(big, "digest.md"))
+    if size > 46 * 1024 or "сокращено" not in head:
+        raise Fail(f"digest.md на 12 000 сообщений: {size // 1024} КБ, ждали до 45 и пометку о сокращении в первой строке: {head.strip()}")
+    return f"--drop убрал ответы, вызовы и модели; 5 ревью остались, 17 запусков двух расписаний отсеяны; digest.md большой истории {size // 1024} КБ"
+
+
 CHECKS = [("a", "эталон Codex", check_a), ("b", "выдуманный Сэм", check_b), ("c", "--home=ПАПКА и --home ПАПКА", check_c),
           ("d", "--add копии .codex", check_d), ("e", "границы года и активное время", check_e),
           ("f", "сборка рекапа Сэма", check_f), ("f", "вёрстка в браузере", check_f_layout),
-          ("g", "--public", check_g), ("h", "zstd", check_h)]
+          ("f", "викторина в браузере", check_f_quiz), ("f", "замечания сборщика", check_f_notes),
+          ("g", "--public", check_g), ("h", "zstd", check_h), ("i", "--drop, расписания, бюджет выжимки", check_i)]
 LAYOUT, SELECTED, TMP = {}, set(), ""
 
 
@@ -369,10 +482,10 @@ def main():
             pass
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--keep", action="store_true", help="не удалять временную папку")
-    a.add_argument("--only", help="только эти проверки, через запятую: a,b,c,d,e,f,g,h")
+    a.add_argument("--only", help="только эти проверки, через запятую: a,b,c,d,e,f,g,h,i")
     a.add_argument("--strict", action="store_true", help="пропуск считать провалом")
     a = a.parse_args()
-    SELECTED.update(x.strip() for x in (a.only or "abcdefgh").replace(",", ""))
+    SELECTED.update(x.strip() for x in (a.only or "abcdefghi").replace(",", ""))
     exe = browser()
     print(f"year-recap check: Python {sys.version.split()[0]} ({sys.executable}), {sys.platform}; "
           f"zstd: {zstd_way() or 'нет'}; браузер: {exe or 'нет'}")

@@ -11,11 +11,13 @@
 Работают в любом тексте. Пути — как в `facts.json`, элементы списков по номеру с нуля.
 
 - `{total.messages}` → 5 480; `{projects.0.share}%` → 41%
-- `{total.messages|сообщение|сообщения|сообщений}` → 5 480 сообщений; для английского две формы
-- `{total.pages#страница|страницы|страниц}` → только слово, когда число стоит в соседнем поле
+- `{total.messages|сообщение|сообщения|сообщений}` → 5 480 сообщений: `|` — число и слово, формы для 1, 2 и 5 (для английского две)
+- `{total.pages#страница|страницы|страниц}` → страниц: `#` — только слово, число стоит в соседнем поле. Так пиши подписи плиток: `{"value": "{total.pages}", "label": "{total.pages#страница|страницы|страниц}"}`
 - `{themes_by_month.2026-08.Код и баги}%` — имена с пробелами и дефисами годятся
 - `{records.day.date:date}` → 9 октября; `{rhythm.peak_hour:hour}` → 23:00
 - `{custom.имя}` — то, что посчитано через `--count`
+
+Слово при числе — только формами: в `{custom.hikes} похода` число пересчитают, а слово останется («5 похода»). Числа словами («четырнадцатью способами») не пиши: при пересчёте они не обновятся.
 
 Подстановки годятся и для числовых полей (`value`, `share`, `n`, `crowd`): `"n": "{custom.please}"`. Нули и `null` в `commits`, `work.prs`, `work.hours`, `work.active_hours`, `records.day.ratio`, `records.longest_active` значат, что данных нет, а не что работы не было: такие строки не показывай.
 
@@ -59,7 +61,7 @@
 
 ## Полезные факты
 
-`total` messages, sessions, active_days, words, pages, images, questions, tickets, multi_source_days · `period` first, last, span_days · `rhythm` peak_hour, morning, day, evening, night, late, weekend, weekend_days, half_days · `records` day (n, date, ratio), sessions_day, projects_day, streak, pause, pauses.0–4 (несколько самых долгих, с датами before и after), longest_session, longest_active, latest · `work` since, calls, kinds.shell/edit/read/web/agent, shell, mcp, skills, extensions, interrupts, compactions, prs, hours, active_hours · `commits` own, auto · `language` thanks, first_words, words, repeated, short · `themes`, `themes_by_month` · `projects` · `months` · `models` (name, replies, share, first, last), `models_by_month` · `sources`
+`total` messages, sessions, active_days, words, pages, images, questions, tickets, multi_source_days · `period` first, last, span_days · `rhythm` peak_hour, morning, day, evening, night, late, weekend, weekend_days, half_days (доли в процентах все, кроме peak_hour и half_days) · `records` day (n, date, ratio), sessions_day, projects_day, streak, pause, pauses.0–4 (несколько самых долгих, с датами before и after), longest_session, longest_active, latest · `work` since, calls, kinds.shell/edit/read/web/agent, shell, mcp, skills, extensions, interrupts, compactions, prs, hours, active_hours · `commits` own, auto · `language` thanks, first_words, words, repeated, short · `themes`, `themes_by_month` · `projects` · `months` · `models` (name, replies, share, first, last), `models_by_month` · `sources`
 
 `language.words` и `repeated` — сырьё для поиска словечек; само слово перепроверь через `--count`.
 

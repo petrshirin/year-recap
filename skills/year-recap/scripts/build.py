@@ -10,7 +10,7 @@
 {total.pages#страница|страницы|страниц} — только слово, без числа
 """
 from __future__ import annotations
-import argparse, datetime as dt, html, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, datetime as dt, difflib, html, json, os, re, shutil, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from facts import GENERIC, SECRET, TICKET  # noqa: E402   TICKET — номер задачи вида ABC-123, тот же, что в total.tickets
 # Части путей, по которым проект не узнать: служебные папки и имена самих помощников (.claude, .codex)
@@ -31,7 +31,22 @@ NEED = dict(cover="name note", numbers="title hero tiles", ranking="title items"
             language="title words", quiz="questions", persona="label title text", summary="who title columns tiles", letter="greeting paragraphs sign")
 MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
 WHEN = "январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
+MONTH = (r"(?:январ|феврал|март|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр)\w*|ма[йяе]|січня|лютого|березня|квітня|травня|червня|липня|серпня"
+         r"|вересня|жовтня|листопада|грудня|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?")
 QUOTED = {"quote", "quotes", "when", "date", "quote_date", "options", "year", "name", "before", "after", "type", "scene", "art", "wear"}
+PCT = r"%|процент|відсот|працэнт|percent|per ?cent|prozent|pour ?cent|por ?cien|por ?cent"
+# Доли в процентах из facts.py: rhythm (peak_hour — час, half_days — число дней), share у projects, themes и models, themes_by_month, themes_unknown.
+# custom.* — свои счётчики, это числа, даже если метрика названа share
+SHARE = re.compile(r"\{(rhythm\.(?:morning|day|evening|night|weekend_days|weekend|late)|themes_by_month\.[^{}|:#]+|themes_unknown|(?!custom\.)[\w.]+\.share)"
+                   r"((?:[|#:][^{}]*)?)\}")
+# Слова, которые после числа с ним не согласуются, несклоняемые слова и сокращения единиц: формы через | им не нужны (ru, uk, be; слова до 2 букв не в счёт)
+LOOSE = set("""для без при через над под про между против после перед среди вместо кроме около вокруг сверх или что чтобы как когда если нет уже ещё еще
+только лишь почти ровно примерно больше меньше раньше позже назад подряд всего итого плюс минус это так тоже даже вот там тут где был была было были
+будет есть стало стали осталось прошло прошли пришлось ушло ушли она оно они его её ее их мне тебе ему нам вам меня тебя нас вас ночью днём днем утром
+вечером сегодня вчера тогда теперь сейчас всегда снова опять вместе сразу потом почему зачем спасибо пожалуйста окей кофе кафе метро кино такси фото
+видео демо меню хобби эмодзи мин сек тыс млн млрд руб грн коп мес нед стр чел сут від під між після або але щоб коли якщо вже ще лише тільки поспіль
+разом всього мінус теж навіть ось був була було були буде залишилось вона воно вони його її мені тобі мене дякую праз пад пра паміж пасля перад што
+калі ужо яшчэ толькі запар усяго гэта таксама нават вось быў былі будзе яна яно яны яго іх табе мяне цябе дзякуй""".split())
 
 
 def look(F, path):
@@ -39,6 +54,34 @@ def look(F, path):
     for k in path.split("."):
         v = v[int(k)] if isinstance(v, list) else v[k]
     return v
+
+
+def lost(F, path):
+    """Почему по пути нет числа или текста: где путь оборвался и что там есть рядом."""
+    v, done = F, []
+    for k in path.split("."):
+        at = ".".join(done) or "facts.json"
+        if v is None:
+            return f"{at} = null, данных нет"
+        if isinstance(v, dict) and k not in v:
+            near = difflib.get_close_matches(k, list(v), 1)
+            got = f"есть: {', '.join(list(v)[:15])}{', …' if len(v) > 15 else ''}" if v else "там пусто"
+            how = f". Посчитай: facts.py DIR --count {k} 'регулярка'" if done == ["custom"] else ""
+            return f"в {at} нет {k}" + (f" (может, {near[0]}?)" if near else "") + f"; {got}{how}"
+        if isinstance(v, list):
+            if not re.fullmatch(r"-?\d+", k) or not -len(v) <= int(k) < len(v):
+                return f"в {at} " + (f"номера от 0 до {len(v) - 1}" if v else "пустой список")
+            v = v[int(k)]
+        elif isinstance(v, dict):
+            v = v[k]
+        else:
+            return f"{at} = {json.dumps(v, ensure_ascii=False)}, глубже ключей нет"
+        done.append(k)
+    if v is None:
+        return f"{path} = null, данных нет: такую строку не показывай"
+    if not isinstance(v, (dict, list)):
+        return f"{path} = {json.dumps(v, ensure_ascii=False)}: к такому значению не подходит формат или формы"
+    return f"{path} — не число и не текст, а " + (f"набор: {', '.join(v)}" if isinstance(v, dict) else f"список из {len(v)}, бери элемент по номеру: {path}.0")
 
 
 def plural(n, forms, lang):
@@ -88,9 +131,9 @@ def main():
             return f"{s} {plural(v, forms, lang)}" if forms else s
         return str(v)
 
-    def fill(v, where, key=""):
-        if isinstance(v, dict):
-            return {k: fill(x, f"{where}.{k}", k) for k, x in v.items()}
+    def fill(v, where, key="", near=""):
+        if isinstance(v, dict):                                        # near — соседние поля: % бывает в подписи, а число в value
+            return {k: fill(x, f"{where}.{k}", k, " ".join(y for j, y in v.items() if j != k and isinstance(y, str))) for k, x in v.items()}
         if isinstance(v, list):
             return [fill(x, f"{where}[{i}]", key) for i, x in enumerate(v)]
         if not isinstance(v, str):
@@ -100,7 +143,7 @@ def main():
             try:
                 return look(F, whole.group(1))
             except (KeyError, IndexError, ValueError, TypeError):
-                errors.append(f"{where}: нет факта {v}")
+                errors.append(f"{where}: нет факта {v} — {lost(F, whole.group(1))}")
                 return 0
 
         def sub(m):
@@ -112,7 +155,7 @@ def main():
                     return plural(got, m.group(4).split("|"), lang)
                 return show(got, m.group(2), m.group(3).split("|") if m.group(3) else None)
             except (KeyError, IndexError, ValueError, TypeError):
-                errors.append(f"{where}: нет факта {m.group(0)}")
+                errors.append(f"{where}: нет факта {m.group(0)} — {lost(F, m.group(1))}")
                 return "?"
         out = re.sub(r"\{([^{}|:#]+)(?::(\w+))?(?:\|([^{}]+))?(?:#([^{}]+))?\}", sub, v)
         bare = re.sub(r"\{[^{}]*\}|«[^»]*»|“[^”]*”|\"[^\"]*\"", "", v)
@@ -124,9 +167,21 @@ def main():
             parts = [flat(x) for x in re.split(r"…|\.\.\.|\{[^{}]*\}", q)]        # многоточие — пропуск внутри цитаты
             if any(len(x) > 7 and x not in corpus for x in parts):
                 notes.append(f"{where}: такой цитаты нет в переписке — «{q[:70]}». Цитируй дословно или убери кавычки")
-        for m in re.finditer(r"\{((?:rhythm\.(?!peak)\w+|themes_by_month\.[^{}|:#]+|[\w.]+\.share|themes_unknown))[^{}]*\}(?!\s*(?:%|процент|percent))", v):
-            if not whole:
+        for m in SHARE.finditer(v):                                    # «{rhythm.late}%», «{rhythm.late|процент|…}», «{a}–{b}%», «{a} и {b} %»
+            if re.search(PCT, m.group(2), re.I) or re.match(rf"(?:\s*(?:[-–—/]|[^\W\d_]{{1,3}})?\s*\{{[^{{}}]*\}})?\s*(?:{PCT})", v[m.end():], re.I):
+                continue
+            if not whole or not re.search(PCT, near, re.I):            # одно число в поле — % может стоять в подписи рядом
                 notes.append(f"{where}: {{{m.group(1)}}} — это доля в процентах, а знака % рядом нет: «{v[:70]}»")
+        for m in re.finditer(r"\{([^{}|:#]+)\}[ \u00a0\u202f]*([^\W\d_]+)", v) if lang in ("ru", "uk", "be") else ():   # «{custom.hikes} похода», в той же строке
+            w, got = m.group(2), None
+            try:
+                got = look(F, m.group(1))
+            except (KeyError, IndexError, ValueError, TypeError):
+                pass
+            if (isinstance(got, (int, float)) and not isinstance(got, bool) and not m.group(1).endswith("year") and len(w) > 2
+                    and w.lower() not in LOOSE and not re.fullmatch(r"[A-Za-z]+", w) and not (w[0].isupper() and not w.isupper())):
+                notes.append(f"{where}: «{{{m.group(1)}}} {w}» — число пересчитают, а слово останется. "
+                             f"Запиши слово формами для 1, 2 и 5: {{{m.group(1)}|…|…|…}}")
         for r, _ in SECRET:
             if r.search(out) and key != "type":
                 errors.append(f"{where}: похоже на личные данные или секрет — «{out[:40]}…»")
@@ -201,17 +256,30 @@ def private(d, F, folders):
 
 
 def spoilers(cards):
-    """Вопросы викторины, ответ на которые человек уже прочитал на карточках до неё."""
+    """Вопросы викторины, ответ на которые человек уже прочитал на карточках до неё.
+    Число из ответа должно стоять само по себе: «14» не находится в «12–14», «3,14», «14:30», «14 июня», «July 14», «2026-06-14», «14%»."""
     def texts(v):
         return [x for y in (v.values() if isinstance(v, dict) else v) for x in texts(y)] if isinstance(v, (dict, list)) else [str(v)]
-    norm = lambda s: re.sub(r"(?<=\d)[\s,](?=\d{3}\b)", "", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s))).lower().strip(" .!?«»“”\"'")
+    norm = lambda s: re.sub(r"(?<=\d)[\s,](?=\d{3}\b)|(?<=\d)\s(?=%)", "", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s))).lower().strip(" .!?«»“”\"'")
+
+    def seen(answer, t):
+        for m in re.finditer(rf"(?<![\w.]){re.escape(answer)}(?!\w)", t):
+            before, after = t[:m.start()], t[m.end():]
+            if answer[0].isdigit() and re.search(rf"\d(?:[,:/]|\s?[-–]\s?|—)$|['’]$|\b(?:{MONTH})\.?\s$", before):   # 3,14 · 10:14 · 12–14 · ’14 · july 14
+                continue
+            if answer[-1].isdigit() and re.match(rf"[.,:/]\d|(?:\s?[-–]\s?|—)\d|\s?(?:{PCT})|(?:-\w{{1,3}})?\s(?:{MONTH})(?!\w)", after):   # 14.06 · 14–20 · 14% · 14 июня
+                continue
+            if re.fullmatch(r"(19|20)\d\d", answer) and re.match(r"\s?(?:год|г\.|year)", after):   # 2026 год — это год, а не счёт
+                continue
+            return True
+        return False
     at = next((i for i, c in enumerate(cards) if c["type"] == "quiz"), 0)
     for n, q in enumerate(cards[at]["questions"] if at else (), 1):
         answer = norm(str(q["options"][q["answer"]]))
-        if len(answer) < (2 if answer.isdigit() else 4):
+        if len(answer) < (2 if re.search(r"\d", answer) else 4):          # числа короткие: «14», «14%», «×3»
             continue
         for i, c in enumerate(cards[:at], 1):
-            if any(re.search(rf"(?<![\w.]){re.escape(answer)}(?!\w)", norm(t)) for t in texts({k: v for k, v in c.items() if k not in ("type", "bars")})):
+            if any(seen(answer, norm(t)) for t in texts({k: v for k, v in c.items() if k not in ("type", "bars")})):
                 yield f"викторина, вопрос {n}: ответ «{answer}» уже есть на карточке {i}:{c['type']}. Убери его оттуда или смени вопрос"
                 break
 
