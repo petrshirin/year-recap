@@ -1,0 +1,53 @@
+# Черновик, ни разу не запускался: проверяет скилл на выдуманных данных (skills/year-recap/evals/check.py).
+# На раннерах ставим то, что check.py иначе пропустил бы: zstd, базу часовых поясов (Windows), и запускаем с --strict,
+# чтобы пропуск считался провалом. Chrome на раннерах GitHub уже есть.
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.os }} · Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        # 3.9 — нижняя граница скилла; 3.14 — первая с compression.zstd.
+        # Не проверено: есть ли сборка 3.9 для macos-latest на arm64. Если нет — заменить там на 3.10 или macos-13.
+        python: ["3.9", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: zstd, Chrome sandbox (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          command -v zstd || { sudo apt-get update && sudo apt-get install -y zstd; }
+          # Ubuntu 24.04 запрещает Chrome непривилегированные пространства имён — без этого headless-Chrome может не стартовать
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
+      - name: zstd (macOS)
+        if: runner.os == 'macOS'
+        run: command -v zstd || brew install zstd
+
+      - name: zstd, time zones (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command zstd -ErrorAction SilentlyContinue)) { choco install zstandard -y --no-progress }
+          # На Windows у zoneinfo нет своей базы поясов: без tzdata facts.py --tz не работает
+          python -m pip install --disable-pip-version-check tzdata
+
+      - name: Check
+        run: python skills/year-recap/evals/check.py --strict

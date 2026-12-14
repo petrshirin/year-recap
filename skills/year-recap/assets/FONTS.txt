@@ -1,0 +1,38 @@
+Шрифты / Fonts
+==============
+
+RU. В fonts.css встроены (woff2, base64) подмножества четырёх шрифтов с Google Fonts:
+только кириллица и латиница, только начертания, нужные шаблону. Это изменённые
+версии (Modified Versions) в смысле лицензии SIL Open Font License 1.1. Шрифты
+распространяются под OFL 1.1, а не под лицензией MIT остального проекта. Полные
+тексты лицензий с копирайтом каждого шрифта лежат в licenses/.
+
+EN. fonts.css embeds (woff2, base64) subsets of four fonts from Google Fonts:
+Cyrillic and Latin only, only the weights the template uses. They are Modified
+Versions under the SIL Open Font License 1.1. The fonts are licensed under OFL 1.1,
+not under the MIT license of the rest of the project. Full license texts with each
+font's copyright notice are in licenses/.
+
+Dela Gothic One (400)
+  Copyright 2020 The Dela Gothic Project Authors (https://github.com/syakuzen/DelaGothic)
+  License: licenses/DelaGothicOne-OFL.txt
+  Source:  https://github.com/google/fonts/tree/main/ofl/delagothicone
+
+Onest (500-800)
+  Copyright 2021 The Onest Project Authors (https://github.com/googlefonts/onest)
+  License: licenses/Onest-OFL.txt
+  Source:  https://github.com/google/fonts/tree/main/ofl/onest
+  Upstream: https://github.com/simpals/onest
+
+Caveat (600)
+  Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+  License: licenses/Caveat-OFL.txt
+  Source:  https://github.com/google/fonts/tree/main/ofl/caveat
+
+JetBrains Mono (500-700)
+  Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+  License: licenses/JetBrainsMono-OFL.txt
+  Source:  https://github.com/google/fonts/tree/main/ofl/jetbrainsmono
+
+Reserved Font Name: ни у одного из шрифтов не объявлено / none declared for any of the fonts.
+OFL 1.1 FAQ: https://openfontlicense.org

@@ -1,0 +1,90 @@
+{"meta": {"lang": "en", "title": "Recap 2026", "mascots": ["codex"]},
+ "cards": [
+  {"type": "cover", "name": "SAM × CODEX", "note": "handle with care:\ncontains one outage", "wear": "party"},
+
+  {"type": "numbers", "title": "Your year in numbers",
+   "hero": {"value": "{total.messages}", "label": "messages to Codex and ChatGPT"},
+   "tiles": [{"value": "{total.sessions}", "label": "sessions"}, {"value": "{total.active_days}", "label": "days together"},
+             {"value": "{work.kinds.shell}", "label": "commands I ran"}],
+   "calendar": {"marks": [{"date": "2026-04-14", "label": "first customer"}, {"date": "2026-07-15", "label": "prod down"},
+                          {"date": "2026-10-09", "label": "puppy!"}, {"date": "2026-11-10", "label": "confetti"}]}},
+
+  {"type": "ranking", "title": "Where the year went",
+   "items": [{"name": "{projects.0.name}", "value": "{projects.0.messages}", "right": "{projects.0.share}%", "right_label": "of all messages",
+              "note": "The one that pays the bills.\n{projects.0.days|day|days} of invoices"},
+             {"name": "{projects.1.name}", "value": "{projects.1.messages}", "right": "{projects.1.share}%"},
+             {"name": "{projects.2.name}", "value": "{projects.2.messages}", "right": "{projects.2.share}%"},
+             {"name": "{projects.3.name}", "value": "{projects.3.messages}", "right": "{projects.3.share}%"}]},
+
+  {"type": "layers", "title": "What the year was made of", "shape": "sandwich",
+   "text": "Shipping on top,\nfixing right under it",
+   "items": [{"name": "{themes.0.name}", "note": "“ok ship it”, “commit this”", "share": "{themes.0.share}"},
+             {"name": "{themes.1.name}", "note": "“try again”, “no, revert that”", "share": "{themes.1.share}"},
+             {"name": "{themes.2.name}", "note": "queues, currencies, a puppy app", "share": "{themes.2.share}"},
+             {"name": "{themes.3.name}", "note": "“explain this error”, “why”", "share": "{themes.3.share}"}]},
+
+  {"type": "eras", "title": "Your year in seasons",
+   "items": [{"when": "jan\nfeb", "name": "Invoices, pilot", "text": "fastapi, postgres and “2 cents off”", "wear": "hat"},
+             {"when": "mar", "name": "Red build season", "text": "“why is the build red AGAIN”", "wear": "helmet"},
+             {"when": "apr", "name": "First customer", "text": "one huge pdf. “of course it crashed”", "wear": "party"},
+             {"when": "may\njun", "name": "Grandma's recipes", "text": "a side project and a borscht search", "wear": "coffee"},
+             {"when": "jul", "name": "The outage", "text": "“oh. i dropped the wrong index”", "wear": "lens"},
+             {"when": "aug", "name": "Out of office", "text": "“if it breaks it breaks”", "wear": "straw"},
+             {"when": "sep\noct", "name": "Back, suspicious", "text": "“nothing?? suspicious” and a new puppy", "wear": "beanie"},
+             {"when": "nov\ndec", "name": "Confetti, freeze", "text": "“more confetti”, then “ok NOW freeze”", "wear": "santa"}]},
+
+  {"type": "moment", "art": "moon", "headline": "{records.latest.time}", "wear": "coffee",
+   "text": "Your latest message of the year.\nProd went down, came back,\nand you asked me to “add a test for it”.",
+   "before": {"date": "July 15, 23:51", "text": "“PROD IS DOWN”"},
+   "after": {"date": "July 16, 00:06", "text": "“ok its back. never again”"}},
+
+  {"type": "postcard", "scene": "sea", "title": "Lisbon, no museums",
+   "hero": {"value": "{records.pause.n}", "text": "days you didn't write to me after this chat"},
+   "quotes": ["3 days in lisbon, no museums", "where do locals eat", "how to say 'one more pastel de nata' in portuguese"]},
+
+  {"type": "rhythm", "title": "Two shifts",
+   "text": "A morning shift and an evening shift.\nAfternoons got a modest {rhythm.day}%.",
+   "note": "Weekends: {rhythm.weekend_days}% of your days. Sacred."},
+
+  {"type": "records", "title": "Records",
+   "items": [{"value": "{records.day.n}", "text": "messages on {records.day.date:date},\nthe loudest day", "wear": "phones"},
+             {"value": "{records.longest_session.n}", "text": "messages in one session:\n“prod is down”", "wear": "helmet"},
+             {"value": "{records.streak.n}", "text": "days in a row,\nthe week prod went down", "wear": "cape"},
+             {"value": "{total.multi_source_days}", "text": "days you needed\nboth Codex and ChatGPT", "wear": "lens"}]},
+
+  {"type": "language", "title": "Your words, my words",
+   "words": [{"who": "me", "text": "thanks", "n": "{language.thanks}"}, {"who": "me", "text": "why", "n": "{custom.why}"},
+             {"who": "me", "text": "try again", "n": "{custom.tryagain}"}, {"who": "me", "text": "simplify it", "n": "{custom.simplify}"},
+             {"who": "ai", "text": "You're right", "n": "{custom.right}"}, {"who": "ai", "text": "I made a mistake", "n": "{custom.oops}"}],
+   "panel": {"value": "{total.questions}", "text": "messages with a question mark.\nYour “why” never needed one."}},
+
+  {"type": "quiz", "questions": [
+    {"q": "How many times did you type “ok ship it” this year?", "options": ["64", "{custom.ship}", "313"], "answer": 1,
+     "comment": "Plus one “ok 2 cents is fine, ship it”. It wasn't fine."},
+    {"q": "Your puppy got his own app in October. What's his name?", "options": ["Rex", "Byte", "Bolt"], "answer": 2,
+     "comment": "“bolt walked 5km today, the chart is broken”. The chart was fine. He is just fast."},
+    {"q": "How many of your messages mention Rust?", "options": ["{custom.rust}", "1", "11"], "answer": 0,
+     "comment": "“talk me out of it”, and a month later “what about rust now”. Still no."},
+    {"q": "October, a chat with ChatGPT. What did the puppy eat?", "options": ["A charging cable", "A sock", "Grandma's recipe card"], "answer": 1,
+     "comment": "“he is fine. the sock is not”"},
+    {"q": "Grandma writes “bake until done”. What field did you add to the recipe model?", "options": ["cook_time", "doneness", "vibes"], "answer": 2,
+     "comment": "“add a field called vibes”. Best schema of the year."},
+    {"q": "“search should find borscht even if i type borsh”. What happened next?",
+     "options": ["It found borscht for everything", "It found nothing at all", "It suggested pizza"], "answer": 0,
+     "comment": "Your verdict: “honestly not a bug”."}]},
+
+  {"type": "persona", "label": "Your type", "title": "Captain\nShip It", "scene": "day", "wear": "crown",
+   "text": "“ok ship it” {custom.ship|time|times}.\n“no, revert that” {custom.revert|time|times}.\nA healthy balance."},
+
+  {"type": "summary", "who": "SAM × CODEX", "title": "A year of shipping",
+   "columns": [{"title": "Projects", "items": ["{projects.0.name}", "{projects.1.name}", "{projects.2.name}"]},
+               {"title": "Not code", "items": ["Lisbon", "a half marathon", "a puppy"]}],
+   "tiles": [{"value": "{total.messages}", "label": "messages"}, {"value": "{total.sessions}", "label": "sessions"},
+             {"value": "{total.active_days}", "label": "days"}, {"value": "{work.kinds.shell}", "label": "commands"},
+             {"value": "{language.thanks}", "label": "thanks"}, {"value": "{rhythm.peak_hour:hour}", "label": "peak hour"}]},
+
+  {"type": "letter", "greeting": "Sam,",
+   "paragraphs": ["You opened the year with “set up a fastapi project for invoices” and closed it with “we hit 100 customers today”. I was there for {total.messages|message|messages} in between.",
+                  "Thank you for every “try again”. And for the {language.thanks} thanks: I counted those too."],
+   "sign": "— your Codex", "ps": "P.S. The parser is still in Python. You're welcome."}
+ ]}
